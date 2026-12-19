@@ -20,6 +20,10 @@ const PDF_CERT_NAMES = {
   'GIAC Strategic Planning, Policy, and Leadership (GSTRT)': 'GIAC Strategic Planning & Leadership (GSTRT)'
 };
 const PDF_HIDDEN_AWARD_KEYWORDS = ['skillsusa'];
+// Award titles listed one row per entry instead of grouped into a single row
+const PDF_UNGROUPED_AWARD_TITLES = [
+  'SANS NetWars Tournament of Champions @ Cyber Defense Initiative'
+];
 const PDF_HIDDEN_EDUCATION_KEYWORDS = ['high school'];
 
 // Issuers whose certs are collapsed into a single row
@@ -226,10 +230,13 @@ function generateAwards(awards) {
 
   for (const a of awards) {
     if (PDF_HIDDEN_AWARD_KEYWORDS.some(k => a.title.toLowerCase().includes(k))) continue;
-    if (!grouped.has(a.title)) {
-      grouped.set(a.title, new Map());
+    const key = PDF_UNGROUPED_AWARD_TITLES.includes(a.title)
+      ? `${a.title}\u0000${a.summary || ''}\u0000${a.date}`
+      : a.title;
+    if (!grouped.has(key)) {
+      grouped.set(key, { title: a.title, placements: new Map() });
     }
-    const placements = grouped.get(a.title);
+    const { placements } = grouped.get(key);
     const place = a.summary || '';
     if (!placements.has(place)) {
       placements.set(place, []);
@@ -244,7 +251,7 @@ function generateAwards(awards) {
     return count > 1 ? `${y} x${count}` : y;
   }).join(' & ');
 
-  return Array.from(grouped.entries()).map(([title, placements]) => {
+  return Array.from(grouped.values()).map(({ title, placements }) => {
     const entries = Array.from(placements.entries()).sort(([a], [b]) => a.localeCompare(b));
     const hasRepeatYear = ([, years]) => years.length > new Set(years).size;
     let place;
